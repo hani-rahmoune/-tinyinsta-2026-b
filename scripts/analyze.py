@@ -6,8 +6,6 @@
 Fichiers lus : raw/p1_u_<U>.csv, raw/p1_p_<P>.csv, raw/p1_f_<F>.csv,
 raw/p2_n<N>_c<C>.csv, raw/p3_n<N>_c<C>.csv, et raw/verify/ (bench/verify.py).
 """
-from __future__ import annotations
-
 import argparse
 import glob
 import json
@@ -35,10 +33,10 @@ DATASETS = {"u100": (100, 20, 20), "base": (1000, 20, 20), "u10k": (10000, 20, 2
             **{f"f{f:02d}": (120, 20, f) for f in range(5, 101, 5)}}
 
 
-COL = {1: "#1f4e79", 2: "#c1121f", 4: "#2a9d8f", 8: "#9d4edd"}
+COL = {1: "#1f4e79", 2: "#c1121f", 4: "#2a9d8f"}
 
 
-def reads_per_timeline(P: int, F: int, limit: int = LIMIT) -> tuple[int, str]:
+def reads_per_timeline(P, F, limit=LIMIT):
     # 1 lecture du User, puis un seul IN si F+1 <= 30, sinon une requete par auteur
     authors = F + 1
     if authors <= IN_LIMIT:
@@ -46,10 +44,10 @@ def reads_per_timeline(P: int, F: int, limit: int = LIMIT) -> tuple[int, str]:
     return 1 + authors * min(limit, P), "repli par auteur (main.py:66-72)"
 
 
-def load_run(path: str, warmup: float) -> dict | None:
+def load_run(path, warmup):
     try:
         df = pd.read_csv(path)
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         print(f"  ! {path}: illisible ({e})", file=sys.stderr)
         return None
     if df.empty:
@@ -96,7 +94,7 @@ def load_run(path: str, warmup: float) -> dict | None:
     }
 
 
-def collect(raw: str, pattern: str, warmup: float) -> list[dict]:
+def collect(raw, pattern, warmup):
     rx = re.compile(pattern)
     rows = []
     for path in sorted(glob.glob(os.path.join(raw, "*.csv"))):
@@ -109,7 +107,7 @@ def collect(raw: str, pattern: str, warmup: float) -> list[dict]:
     return rows
 
 
-def pool(rows: list[dict], keys: list[str]) -> pd.DataFrame:
+def pool(rows, keys):
     if not rows:
         return pd.DataFrame()
     df = pd.DataFrame(rows)
@@ -123,7 +121,7 @@ def pool(rows: list[dict], keys: list[str]) -> pd.DataFrame:
     return df.groupby(keys, as_index=False).agg(agg).sort_values(keys)
 
 
-def save(df: pd.DataFrame, fig, name: str, out: str) -> None:
+def save(df, fig, name, out):
     df.to_csv(os.path.join(out, f"{name}.csv"), index=False)
     fig.savefig(os.path.join(out, f"{name}.png"), dpi=160, bbox_inches="tight")
     plt.close(fig)
@@ -271,18 +269,16 @@ def fig3(before, after, out):
     if before.empty or after.empty:
         print("  ! fig3: il faut p2_n1_* (avant) et p3_n1_* (apres)", file=sys.stderr)
         return
-    b = before[before["N"] == 1].assign(variant="before (1 sync worker)")
-    a = after[after["N"] == 1].assign(variant="after (2 workers x 8 threads)")
+    b = before[before["N"] == 1].assign(variant="avant (1 worker sync)")
+    a = after[after["N"] == 1].assign(variant="après (2 workers x 8 threads)")
     if b.empty or a.empty:
         print("  ! fig3: serie N=1 manquante", file=sys.stderr)
         return
     d = pd.concat([b, a], ignore_index=True)
 
-    labels = {"before (1 sync worker)": "avant (1 worker sync)",
-              "after (2 workers x 8 threads)": "après (2 workers x 8 threads)"}
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
     for g, c, m in ((b, COL[1], "o-"), (a, COL[2], "s-")):
-        lab = labels[g["variant"].iloc[0]]
+        lab = g["variant"].iloc[0]
         axes[0].plot(g["C"], g["throughput_rps"], m, color=c, lw=1.8, ms=5, label=lab)
         axes[1].plot(g["C"], g["client_ms_median"], m, color=c, lw=1.8, ms=5, label=lab)
     for ax, yl, t in ((axes[0], "débit (requêtes/s)", "débit"),
@@ -301,12 +297,10 @@ def fig3(before, after, out):
 
 
 def _price(prices, sku):
-    # prix au-dela de la franchise, et taille de la franchise
+    # prix du dernier palier (le premier palier est gratuit)
     for k in prices:
         if k["service"] == "App Engine" and k["sku"] == sku:
-            tiers = sorted(k["tiers"])
-            free = tiers[1][0] if len(tiers) > 1 and tiers[0][1] == 0 else 0
-            return tiers[-1][1], free, k["unit"]
+            return sorted(k["tiers"])[-1][1]
     raise KeyError(sku)
 
 
@@ -320,7 +314,7 @@ def costs(raw, out):
         print(f"  ! couts: lancer bench/verify.py d'abord ({e})", file=sys.stderr)
         return
     # les SKU Datastore sont ranges sous le service App Engine dans le catalogue
-    read_usd, read_free, _ = _price(prices, "Cloud Datastore Read Ops")
+    read_usd = _price(prices, "Cloud Datastore Read Ops")
 
     rows = []
     for prefix, (U, P, F) in DATASETS.items():
@@ -379,7 +373,7 @@ def summary(raw, out, warmup):
             print(f"    {r['file']}: {r['n_fail']}/{r['n_total']} en echec [{r['http_codes']}]")
 
 
-def main() -> int:
+def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--raw", default="raw")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Preuves relevees sur le projet, ecrites dans raw/verify/.
+"""Releves faits sur le projet, ecrits dans raw/verify/.
 
   python3 bench/verify.py          (toutes les sections, depuis Cloud Shell)
   python3 bench/verify.py E F G    (seulement certaines)
@@ -85,7 +85,7 @@ def iso(t):
 
 @guarded
 def code_path():
-    section("A. Chemin de code de get_timeline (main.py), mesuré")
+    section("A. Chemin de code et limite du IN")
     sys.path.insert(0, ROOT)
     import google.cloud.datastore as ds
     from google.cloud.datastore import query as dq
@@ -168,7 +168,7 @@ def code_path():
 
 @guarded
 def platform():
-    section("B. État de la plateforme")
+    section("B. Plateforme")
     cmds = {
         "app": ["gcloud", "app", "describe", "--format=value(locationId,servingStatus)"],
         "database": ["gcloud", "firestore", "databases", "describe", "--database=(default)",
@@ -195,7 +195,7 @@ def platform():
 
 @guarded
 def version_events():
-    section("C. Créations / démarrages / arrêts de versions (journaux d'audit)")
+    section("C. Versions (journaux d'audit)")
     raw = sh("gcloud", "logging", "read",
              'protoPayload.serviceName="appengine.googleapis.com" AND '
              '(protoPayload.methodName:"CreateVersion" OR protoPayload.methodName:"UpdateVersion" '
@@ -232,7 +232,7 @@ def version_events():
 
 @guarded
 def gunicorn():
-    section("D. Configuration gunicorn réellement démarrée")
+    section("D. Gunicorn")
     for v in ("fixed1", "fix1"):
         raw = sh("gcloud", "logging", "read",
                  f'resource.type="gae_app" AND resource.labels.version_id="{v}" AND '
@@ -254,7 +254,7 @@ def dur(s):
 
 @guarded
 def pending():
-    section("E. Journaux de requêtes App Engine : attente AVANT l'instance (pendingTime)")
+    section("E. pendingTime (journal de requêtes App Engine)")
     print(f"{'run':14} {'version':7} {'requêtes':>8} {'instances':>9} "
           f"{'latence méd. (ms)':>17} {'pendingTime méd. (ms)':>21} {'avec pending':>12}")
     # sauve run par run, E_RUNS=... complete le fichier sans l'ecraser
@@ -319,7 +319,7 @@ def val(p):
 
 @guarded
 def usage():
-    section("F. Consommation mesurée (Cloud Monitoring), par jour UTC")
+    section("F. Cloud Monitoring, par jour UTC")
     res = {}
     for metric in ("datastore.googleapis.com/entity/read_sizes",
                    "datastore.googleapis.com/entity/write_sizes",
@@ -361,7 +361,7 @@ def usage():
 
 @guarded
 def prices():
-    section("G. Grille tarifaire officielle (Cloud Billing Catalog API)")
+    section("G. Grille tarifaire (Cloud Billing Catalog API)")
     loc = sh("gcloud", "firestore", "databases", "describe", "--database=(default)",
              "--format=value(locationId)")
     region = sh("gcloud", "app", "describe", "--format=value(locationId)")
@@ -406,4 +406,4 @@ if __name__ == "__main__":
     todo = [a.upper() for a in sys.argv[1:]] or list("BACDEFG")
     for k in todo:
         steps[k]()
-    print(f"\nPreuves brutes écrites dans {OUT}/")
+    print(f"\nfichiers écrits dans {OUT}/")

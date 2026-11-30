@@ -5,26 +5,25 @@
 #   URL=$URL ./bench/run_part1.sh
 #
 # 26 runs (3 U + 3 P + 20 F) d'environ 45 s = ~25 min.
-# Reprise automatique : un run dont le CSV existe déjà est sauté.
+# Reprise automatique : un run dont le CSV existe deja est saute.
 set -euo pipefail
 : "${URL:?usage: URL=https://fixed1-dot-... ./bench/run_part1.sh}"
 cd "$(dirname "$0")/.."
 DUR="${DUR:-45s}"
 mkdir -p raw
 
-# verifie qu'on interroge la bonne version (sinon App Engine repond avec la
-# version par defaut, sans en-tete X-Instance)
+# verifie que l'URL repond avec l'en-tete X-Instance avant de lancer les runs
 if ! curl -sI "$URL/api/timeline?user=base_u00001" | grep -qi '^x-instance'; then
-  echo "ERREUR : pas d'en-tête X-Instance sur $URL" >&2
-  echo "         -> mauvaise URL, ou version arrêtée. Campagne annulée." >&2
+  echo "ERREUR : pas d'en-tete X-Instance sur $URL" >&2
+  echo "         -> mauvaise URL, ou version arretee. Campagne annulee." >&2
   exit 1
 fi
-echo "OK : $URL répond avec X-Instance / Server-Timing"
+echo "OK : $URL repond avec X-Instance / Server-Timing"
 
 run() {   # run <nom_du_log> <prefixe_du_jeu> <U_du_jeu>
   local log="raw/$1.csv" prefix="$2" nusers="$3"
-  if [ -s "$log" ]; then echo "-- saute $log (déjà mesuré)"; return 0; fi
-  echo "== $log   prefix=$prefix  U=$nusers  durée=$DUR"
+  if [ -s "$log" ]; then echo "-- saute $log (deja mesure)"; return 0; fi
+  echo "== $log   prefix=$prefix  U=$nusers  duree=$DUR"
   TINY_PREFIX="$prefix" TINY_USERS="$nusers" TINY_LIMIT=20 TINY_LOG="$log" \
     python -m locust -f bench/locustfile.py --headless \
       -u 1 -r 1 -t "$DUR" --only-summary --exit-code-on-error 0 --host "$URL"
@@ -46,4 +45,4 @@ for f in $(seq 5 5 100); do
 done
 
 echo
-echo "Partie 1 terminée. Penser a arreter la version : gcloud app versions stop fixed1"
+echo "Partie 1 terminee. Penser a arreter la version : gcloud app versions stop fixed1"
