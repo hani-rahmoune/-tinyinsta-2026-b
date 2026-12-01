@@ -105,13 +105,13 @@ L'erreur ignorée ligne 65 de `main.py` est : `InvalidArgument: 400 IN supports 
 
 Vos hypothèses sont-elles confirmées ? Sinon, qu'aviez-vous manqué ?
 
-Pour U et P, oui. Pour F, non : j'avais manqué trois choses. D'abord la limite : un `IN` accepte 30 valeurs et non 100, donc le repli démarre dès F = 30, sans aucune erreur visible, et le temps fait une marche au lieu d'une droite. Ensuite les lectures : sous cette limite, l'`IN` ne lit que 21 entités et non jusqu'à 1 + 20 × (F+1), donc F n'a presque pas d'effet. Enfin le chemin de code : la requête GQL des lignes 52-56 n'est jamais exécutée, car `google-cloud-datastore` 2.19.0 n'a pas de méthode `gql` (`hasattr(client, 'gql')` vaut `False`, vérifié par `bench/verify.py`). Le chemin réel est le filtre `IN` des lignes 61-64, et le repli démarre sur l'exception attrapée ligne 65.
+Pour U et P, oui. Pour F, non. Je pensais que la limite d'un `IN` était de 100 : elle est de 30, donc le repli démarre dès F = 30, sans aucune erreur visible, et le temps fait une marche. Sous cette limite, l'`IN` lit 21 entités quel que soit F, donc F n'a presque pas d'effet. Et la requête GQL des lignes 52-56 n'est jamais exécutée, car `google-cloud-datastore` 2.19.0 n'a pas de méthode `gql` (`hasattr(client, 'gql')` vaut `False`, vérifié par `bench/verify.py`). Le chemin réel est le filtre `IN` des lignes 61-64, et le repli démarre sur l'exception attrapée ligne 65.
 
 Quelle part de la latence client est due au réseau ?
 
 L'écart entre latence client et temps serveur (colonne `client_minus_server_ms` de `figures/fig1b.csv`) reste entre 12,8 et 17,0 ms pour les 20 valeurs de F, alors que le temps serveur va de 29 à 1 759 ms. Cet écart comprend le réseau et tout ce qui se passe en dehors de `get_timeline` (frontend App Engine, gunicorn, Flask, JSON).
 
-Le journal de requêtes App Engine permet de séparer les deux, à C = 1 et N = 1 ([`raw/verify/pending_time.csv`](raw/verify/pending_time.csv)) : latence client médiane 42,5 ms, latence vue par App Engine (champ `latency`) 35,1 ms, `get_timeline` 29,3 ms. Le trajet entre Cloud Shell et App Engine fait donc environ 7,4 ms, soit 17 % de la latence client, et le reste du traitement dans App Engine environ 5,8 ms. Ce sont des différences de médianes, donc des ordres de grandeur. À F ≥ 30, l'écart entre latence client et temps serveur fait moins de 3 % de la latence client.
+Le journal de requêtes App Engine permet de séparer les deux, à C = 1 et N = 1 ([`raw/verify/pending_time.csv`](raw/verify/pending_time.csv)) : latence client médiane 42,5 ms, latence vue par App Engine (champ `latency`) 35,1 ms, `get_timeline` 29,3 ms. Le trajet entre Cloud Shell et App Engine fait donc environ 7,4 ms, soit 17 % de la latence client, et le reste du traitement dans App Engine environ 5,8 ms. À F ≥ 30, l'écart entre latence client et temps serveur fait moins de 3 % de la latence client.
 
 Combien d'entités Datastore une timeline lit-elle, selon U, P et F ? Coût de 1 million de timelines ?
 
@@ -238,7 +238,7 @@ Ce que coûte la correction :
 - mémoire : deux processus Python au lieu d'un, non mesuré ;
 - cohérence des données : aucun effet, le chemin mesuré ne fait que lire.
 
-Au final, la correction n'apporte pas de gain démontré, donc je ne la garderais pas.
+Je ne garderais pas cette correction : elle n'apporte pas de gain démontré.
 
 Pour le goulot de la partie 1, la correction la plus simple serait de découper la liste d'auteurs en paquets de 30 au plus, soit une requête `IN` par paquet (4 requêtes à F = 100 au lieu de 101), puis de fusionner les résultats. Je ne l'ai pas déployée ni mesurée.
 
